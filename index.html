@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AP Text Client</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+  :root {
+    --bg:        #0a0f0a;
+    --bg2:       #0f160f;
+    --panel:     #111811;
+    --border:    #1e3a1e;
+    --green:     #39ff5a;
+    --green-dim: #1a7a2e;
+    --green-mid: #25b83d;
+    --amber:     #ffb347;
+    --red:       #ff4f4f;
+    --blue:      #4fc3f7;
+    --purple:    #ce93d8;
+    --text:      #c8e6c9;
+    --text-dim:  #4a6a4a;
+    --font:      'Share Tech Mono', 'Courier New', monospace;
+    --scan-opacity: 0.03;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    line-height: 1.5;
+    overflow: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      to bottom,
+      transparent, transparent 2px,
+      rgba(0,0,0,var(--scan-opacity)) 2px,
+      rgba(0,0,0,var(--scan-opacity)) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  /* ── HEADER ── */
+  #header {
+    padding: 8px 12px 6px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    flex-shrink: 0;
+  }
+  #header-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  #logo {
+    font-size: 11px;
+    color: var(--green);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+  #logo span { color: var(--green-mid); }
+
+  #header-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #status-pill {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 2px;
+    border: 1px solid currentColor;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    transition: all 0.3s;
+  }
+  #status-pill.disconnected { color: var(--text-dim); border-color: var(--text-dim); }
+  #status-pill.connecting   { color: var(--amber); border-color: var(--amber); animation: blink 0.8s step-end infinite; }
+  #status-pill.connected    { color: var(--green); border-color: var(--green); }
+  #status-pill.error        { color: var(--red);   border-color: var(--red);   }
+
+  @keyframes blink { 50% { opacity: 0.3; } }
+
+  #slot-info {
+    font-size: 10px;
+    color: var(--green-mid);
+    margin-top: 3px;
+    min-height: 14px;
+  }
+
+  /* ── CONNECT FORM ── */
+  #connect-form {
+    padding: 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+    flex-shrink: 0;
+  }
+  #connect-form.hidden { display: none; }
+
+  .field-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+    align-items: center;
+  }
+  .field-row:last-child { margin-bottom: 0; }
+
+  .field-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    width: 52px;
+    flex-shrink: 0;
+  }
+
+  input[type="text"], input[type="password"] {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    padding: 5px 8px;
+    outline: none;
+    border-radius: 2px;
+    transition: border-color 0.2s;
+    min-width: 0;
+  }
+  input[type="text"]:focus, input[type="password"]:focus { border-color: var(--green-mid); }
+  input::placeholder { color: var(--text-dim); }
+
+  .btn {
+    font-family: var(--font);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    padding: 6px 14px;
+    border: 1px solid;
+    border-radius: 2px;
+    cursor: pointer;
+    background: transparent;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .btn-green { color: var(--green); border-color: var(--green-dim); }
+  .btn-green:hover, .btn-green:active { background: var(--green-dim); border-color: var(--green); }
+  .btn-red   { color: var(--red);   border-color: #5a1e1e; }
+  .btn-red:hover, .btn-red:active { background: #3a1010; border-color: var(--red); }
+  .btn-amber { color: var(--amber); border-color: #5a3a00; }
+  .btn-amber:hover, .btn-amber:active { background: #3a2200; border-color: var(--amber); }
+  .btn-sm { font-size: 10px; padding: 3px 10px; }
+
+  /* ── SLOT SWITCHER ── */
+  #slot-switcher {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+    flex-shrink: 0;
+  }
+  #slot-switcher.hidden { display: none; }
+  #slot-switcher-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 6px;
+  }
+  #slot-switcher-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  #inp-switch-slot {
+    flex: 1;
+  }
+
+  /* ── QUICK HINTS ── */
+  #quick-hints {
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #quick-hints.hidden { display: none; }
+
+  .hint-label {
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    flex-shrink: 0;
+  }
+  .hint-chip {
+    font-family: var(--font);
+    font-size: 11px;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    background: var(--panel);
+    color: var(--green-mid);
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .hint-chip:hover, .hint-chip:active {
+    border-color: var(--green);
+    color: var(--green);
+    background: #0d1f0d;
+  }
+
+  /* ── MESSAGE LOG ── */
+  #log {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+  }
+  .msg {
+    font-size: 12px;
+    line-height: 1.6;
+    word-break: break-word;
+    padding: 1px 0;
+  }
+  .msg-sys   { color: var(--text-dim); }
+  .msg-chat  { color: var(--text); }
+  .msg-hint  { color: var(--amber); }
+  .msg-item  { color: var(--blue); }
+  .msg-join  { color: var(--green-dim); }
+  .msg-error { color: var(--red); }
+  .msg-self  { color: var(--green); }
+  .msg-goal  { color: var(--amber); }
+
+  .msg-time {
+    color: var(--text-dim);
+    font-size: 10px;
+    margin-right: 6px;
+  }
+
+  /* ── INPUT BAR ── */
+  #input-bar {
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+    flex-shrink: 0;
+    align-items: center;
+  }
+  #prompt-char { color: var(--green); font-size: 14px; flex-shrink: 0; }
+  #msg-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 13px;
+    padding: 4px 4px;
+    outline: none;
+    min-width: 0;
+    transition: border-color 0.2s;
+  }
+  #msg-input:focus { border-bottom-color: var(--green-mid); }
+  #msg-input:disabled { opacity: 0.3; }
+
+  /* ── RECONNECT BANNER ── */
+  #disconnect-row {
+    display: none;
+    padding: 4px 12px;
+    justify-content: space-between;
+    align-items: center;
+    background: #1a0a0a;
+    border-bottom: 1px solid #5a1e1e;
+    flex-shrink: 0;
+  }
+  #disconnect-row.visible { display: flex; }
+  #disconnect-row span { font-size: 11px; color: var(--red); }
+
+  /* ── SCROLLBAR ── */
+  #log::-webkit-scrollbar { width: 3px; }
+  #log::-webkit-scrollbar-track { background: transparent; }
+  #log::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HEADER -->
+  <div id="header">
+    <div id="header-top">
+      <div id="logo">▓ AP <span>Text</span> Client</div>
+      <div id="header-right">
+        <div id="status-pill" class="disconnected">Offline</div>
+        <button class="btn btn-amber btn-sm" id="switch-btn" style="display:none" onclick="toggleSwitcher()">Switch</button>
+        <button class="btn btn-red btn-sm" id="disconnect-btn" style="display:none" onclick="disconnect()">✕</button>
+      </div>
+    </div>
+    <div id="slot-info"></div>
+  </div>
+
+  <!-- RECONNECT BANNER -->
+  <div id="disconnect-row">
+    <span>⚠ Connection lost</span>
+    <button class="btn btn-green btn-sm" onclick="reconnect()">Reconnect</button>
+  </div>
+
+  <!-- CONNECT FORM -->
+  <div id="connect-form">
+    <div class="field-row">
+      <span class="field-label">Server</span>
+      <input type="text" id="inp-host" placeholder="archipelago.gg:38281"
+        autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+    </div>
+    <div class="field-row">
+      <span class="field-label">Slot</span>
+      <input type="text" id="inp-slot" placeholder="YourSlotName"
+        autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+    </div>
+    <div class="field-row">
+      <span class="field-label">Password</span>
+      <input type="password" id="inp-pass" placeholder="(optional)" autocomplete="off">
+      <button class="btn btn-green" onclick="connect()">Connect</button>
+    </div>
+  </div>
+
+  <!-- SLOT SWITCHER (shown while connected) -->
+  <div id="slot-switcher" class="hidden">
+    <div id="slot-switcher-label">Switch slot — same server, new connection</div>
+    <div id="slot-switcher-row">
+      <input type="text" id="inp-switch-slot" placeholder="NewSlotName"
+        autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+      <button class="btn btn-amber btn-sm" onclick="switchSlot()">Go</button>
+      <button class="btn btn-sm" style="color:var(--text-dim);border-color:var(--text-dim)" onclick="toggleSwitcher()">Cancel</button>
+    </div>
+  </div>
+
+  <!-- QUICK HINT CHIPS -->
+  <div id="quick-hints" class="hidden">
+    <span class="hint-label">Hint:</span>
+    <button class="hint-chip" onclick="sendHint('item')">!hint item</button>
+    <button class="hint-chip" onclick="sendHint('location')">!hint_location</button>
+    <button class="hint-chip" onclick="sendRaw('!release')">!release</button>
+    <button class="hint-chip" onclick="sendRaw('!collect')">!collect</button>
+    <button class="hint-chip" onclick="sendRaw('!remaining')">!remaining</button>
+    <button class="hint-chip" onclick="sendRaw('!help')">!help</button>
+  </div>
+
+  <!-- MESSAGE LOG -->
+  <div id="log">
+    <div class="msg msg-sys">── Archipelago Mobile Text Client ──</div>
+    <div class="msg msg-sys">Enter server and slot name above, then hit Connect.</div>
+    <div class="msg msg-sys">Use <span style="color:var(--green-mid)">!hint ItemName</span> to request a hint.</div>
+  </div>
+
+  <!-- INPUT BAR -->
+  <div id="input-bar">
+    <span id="prompt-char">›</span>
+    <input type="text" id="msg-input" placeholder="Type a message or !command…" disabled
+      autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">
+    <button class="btn btn-green btn-sm" id="send-btn" onclick="sendMessage()" disabled>Send</button>
+  </div>
+
+</div>
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let ws = null;
+let connected = false;
+let slotName = '';
+let game = '';
+let lastHost = '', lastSlot = '', lastPass = '';
+
+// name-lookup tables built from Connected + DataPackage
+let slotInfoMap  = {};  // slotId (int) -> { name, game }
+let itemNames    = {};  // itemId  -> name  (merged across all games)
+let locationNames= {};  // locId   -> name  (merged across all games)
+
+// ── DOM ───────────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const log  = $('log');
+const msgInput = $('msg-input');
+
+function now() {
+  return new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',hour12:false});
+}
+
+function addMsg(text, cls='msg-chat') {
+  const el = document.createElement('div');
+  el.className = `msg ${cls}`;
+  el.innerHTML = `<span class="msg-time">${now()}</span>${escHtml(text)}`;
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+}
+
+function addRawMsg(html, cls='msg-chat') {
+  const el = document.createElement('div');
+  el.className = `msg ${cls}`;
+  el.innerHTML = `<span class="msg-time">${now()}</span>${html}`;
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+}
+
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function setStatus(state, label) {
+  const p = $('status-pill');
+  p.className = `status-pill ${state}`;
+  p.textContent = label;
+}
+
+// ── WebSocket send ─────────────────────────────────────────────────────────────
+function wsSend(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify([obj]));
+}
+
+// ── Connect ───────────────────────────────────────────────────────────────────
+function connect() {
+  let host = $('inp-host').value.trim();
+  const slot = $('inp-slot').value.trim();
+  const pass = $('inp-pass').value;
+  if (!host || !slot) { addMsg('⚠ Server and slot name are required.', 'msg-error'); return; }
+  if (!host.startsWith('ws://') && !host.startsWith('wss://')) host = 'wss://' + host;
+
+  lastHost = host; lastSlot = slot; lastPass = pass;
+  slotName = slot;
+
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+
+  setStatus('connecting', 'Connecting…');
+  addMsg(`Connecting to ${host} as ${slot}…`, 'msg-sys');
+
+  try { ws = new WebSocket(host); }
+  catch(e) { addMsg(`WebSocket error: ${e.message}`, 'msg-error'); setStatus('error','Error'); return; }
+
+  ws.onmessage = ev => {
+    let pkts; try { pkts = JSON.parse(ev.data); } catch { return; }
+    pkts.forEach(handlePacket);
+  };
+  ws.onerror = () => addMsg('WebSocket error.', 'msg-error');
+  ws.onclose = ev => {
+    if (connected) {
+      connected = false;
+      setStatus('error','Disconnected');
+      setInputEnabled(false);
+      $('disconnect-row').classList.add('visible');
+      addMsg(`Disconnected (code ${ev.code}).`, 'msg-error');
+    } else {
+      setStatus('disconnected','Offline');
+    }
+  };
+}
+
+function reconnect() {
+  $('disconnect-row').classList.remove('visible');
+  $('inp-host').value = lastHost.replace(/^wss?:\/\//,'');
+  $('inp-slot').value = lastSlot;
+  $('inp-pass').value = lastPass;
+  connect();
+}
+
+function disconnect() {
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  connected = false;
+  slotInfoMap = {}; itemNames = {}; locationNames = {};
+  setStatus('disconnected','Offline');
+  setInputEnabled(false);
+  $('connect-form').classList.remove('hidden');
+  $('quick-hints').classList.add('hidden');
+  $('slot-switcher').classList.add('hidden');
+  $('disconnect-row').classList.remove('visible');
+  $('switch-btn').style.display = 'none';
+  $('disconnect-btn').style.display = 'none';
+  $('slot-info').textContent = '';
+  addMsg('Disconnected.', 'msg-sys');
+}
+
+function toggleSwitcher() {
+  const sw = $('slot-switcher');
+  const hidden = sw.classList.toggle('hidden');
+  if (!hidden) $('inp-switch-slot').focus();
+}
+
+function switchSlot() {
+  const newSlot = $('inp-switch-slot').value.trim();
+  if (!newSlot) return;
+  $('inp-slot').value = newSlot;
+  $('slot-switcher').classList.add('hidden');
+  $('inp-switch-slot').value = '';
+  // Disconnect cleanly then reconnect under the new slot
+  if (ws) { ws.onclose = null; ws.close(); ws = null; }
+  connected = false;
+  // Keep slotInfoMap / dataPackage — same server, just re-auth
+  connect();
+}
+
+// ── Packet handler ────────────────────────────────────────────────────────────
+function handlePacket(pkt) {
+  switch (pkt.cmd) {
+
+    case 'RoomInfo':
+      wsSend({
+        cmd: 'Connect',
+        game: '',
+        name: slotName,
+        password: lastPass,
+        uuid: getUUID(),
+        version: { major:0, minor:5, build:0, class:'Version' },
+        items_handling: 7,
+        tags: ['TextOnly'],
+        slot_data: false
+      });
+      break;
+
+    case 'Connected': {
+      connected = true;
+      game = pkt.slot_info?.[pkt.slot]?.game ?? '';
+
+      // Build slot lookup: id -> name
+      if (pkt.slot_info) {
+        for (const [id, info] of Object.entries(pkt.slot_info)) {
+          slotInfoMap[parseInt(id)] = info;
+        }
+      }
+
+      const gLabel = game ? ` · ${game}` : '';
+      setStatus('connected','Online');
+      $('slot-info').textContent = `${slotName}${gLabel}`;
+      setInputEnabled(true);
+      $('connect-form').classList.add('hidden');
+      $('quick-hints').classList.remove('hidden');
+      $('disconnect-row').classList.remove('visible');
+      $('switch-btn').style.display = '';
+      $('disconnect-btn').style.display = '';
+      addMsg(`✓ Connected as ${slotName}${game ? ' playing ' + game : ''}.`, 'msg-sys');
+
+      // Request data package for ALL games in this room so names resolve
+      const allGames = [...new Set(Object.values(pkt.slot_info ?? {}).map(s => s.game).filter(Boolean))];
+      if (allGames.length) wsSend({ cmd: 'GetDataPackage', games: allGames });
+      break;
+    }
+
+    case 'ConnectionRefused':
+      addMsg(`Connection refused: ${(pkt.errors||[]).join(', ')}`, 'msg-error');
+      setStatus('error','Refused');
+      break;
+
+    case 'DataPackage': {
+      const games = pkt.data?.games ?? {};
+      for (const [, gdata] of Object.entries(games)) {
+        // Merge item and location id->name into global tables
+        for (const [name, id] of Object.entries(gdata.item_name_to_id ?? {}))
+          itemNames[id] = name;
+        for (const [name, id] of Object.entries(gdata.location_name_to_id ?? {}))
+          locationNames[id] = name;
+      }
+      break;
+    }
+
+    case 'PrintJSON':
+      renderPrintJSON(pkt);
+      break;
+
+    case 'RoomUpdate':
+      // Update slot info if it arrives later
+      if (pkt.slot_info) {
+        for (const [id, info] of Object.entries(pkt.slot_info))
+          slotInfoMap[parseInt(id)] = info;
+      }
+      break;
+  }
+}
+
+// ── PrintJSON renderer ────────────────────────────────────────────────────────
+function renderPrintJSON(pkt) {
+  const parts = pkt.data ?? [];
+  const type  = pkt.type ?? '';
+
+  let cls = 'msg-chat';
+  if (type === 'Hint')                    cls = 'msg-hint';
+  else if (type === 'ItemSend')           cls = 'msg-item';
+  else if (type === 'Join' || type==='Part') cls = 'msg-join';
+  else if (type === 'Goal')               cls = 'msg-goal';
+
+  let html = '';
+  for (const part of parts) {
+    // Resolve the display text: prefer the server-supplied text, but if it
+    // looks like a raw number fall back to our lookup tables.
+    let rawText = part.text ?? '';
+    const partType = part.type ?? '';
+    const flags = part.flags ?? 0;
+
+    // If the server sent a numeric string for a named thing, look it up
+    if (/^\d+$/.test(rawText)) {
+      if (partType === 'player_id' || partType === 'player_name') {
+        rawText = slotInfoMap[parseInt(rawText)]?.name ?? rawText;
+      } else if (partType === 'item_id' || partType === 'item_name') {
+        rawText = itemNames[parseInt(rawText)] ?? rawText;
+      } else if (partType === 'location_id' || partType === 'location_name') {
+        rawText = locationNames[parseInt(rawText)] ?? rawText;
+      }
+    }
+
+    const text = escHtml(rawText);
+    let color = null;
+
+    switch (partType) {
+      case 'player_id':
+      case 'player_name':
+        color = '#4fc3f7'; break;
+      case 'item_id':
+      case 'item_name':
+        if      (flags & 1) color = '#ffb347'; // progression
+        else if (flags & 2) color = '#ce93d8'; // useful
+        else if (flags & 4) color = '#aaa';    // trap
+        else                color = '#81c784'; // filler
+        break;
+      case 'location_id':
+      case 'location_name':
+        color = '#80deea'; break;
+      case 'entrance_name':
+        color = '#80cbc4'; break;
+      case 'color':
+        color = apColorMap(part.color); break;
+    }
+
+    html += color ? `<span style="color:${color}">${text}</span>` : text;
+  }
+
+  addRawMsg(html, cls);
+}
+
+function apColorMap(name) {
+  return {
+    red:'#ff4f4f', green:'#39ff5a', yellow:'#ffee58',
+    blue:'#4fc3f7', magenta:'#ce93d8', cyan:'#80deea',
+    slateblue:'#7986cb', plum:'#ba68c8', salmon:'#ef9a9a',
+    white:'#e0e0e0', black:'#555',
+  }[name] ?? 'inherit';
+}
+
+// ── Send ──────────────────────────────────────────────────────────────────────
+function sendMessage() {
+  const text = msgInput.value.trim();
+  if (!text || !connected) return;
+  msgInput.value = '';
+  wsSend({ cmd: 'Say', text });
+}
+
+function sendRaw(text) {
+  if (!connected) { addMsg('Not connected.', 'msg-error'); return; }
+  wsSend({ cmd: 'Say', text });
+}
+
+function sendHint(mode) {
+  if (!connected) { addMsg('Not connected.', 'msg-error'); return; }
+  const val = prompt(mode === 'item'
+    ? '!hint — enter item name:'
+    : '!hint_location — enter location name:');
+  if (!val) return;
+  const cmd = mode === 'item' ? `!hint ${val}` : `!hint_location ${val}`;
+  wsSend({ cmd: 'Say', text: cmd });
+  addMsg(`› ${cmd}`, 'msg-self');
+}
+
+msgInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); sendMessage(); }
+});
+$('inp-switch-slot').addEventListener('keydown', e => {
+  if (e.key === 'Enter') switchSlot();
+});
+
+function setInputEnabled(on) {
+  msgInput.disabled = !on;
+  $('send-btn').disabled = !on;
+  msgInput.placeholder = on ? 'Type a message or !command…' : 'Not connected';
+}
+
+// ── Utilities ─────────────────────────────────────────────────────────────────
+function getUUID() {
+  let id = localStorage.getItem('ap_uuid');
+  if (!id) {
+    id = crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2);
+    localStorage.setItem('ap_uuid', id);
+  }
+  return id;
+}
+
+// ── Enter on connect fields ───────────────────────────────────────────────────
+['inp-host','inp-slot','inp-pass'].forEach(id => {
+  $(id).addEventListener('keydown', e => { if (e.key === 'Enter') connect(); });
+});
+
+// Pre-fill from URL params
+(function() {
+  const p = new URLSearchParams(location.search);
+  if (p.get('server')) $('inp-host').value = p.get('server');
+  if (p.get('slot'))   $('inp-slot').value = p.get('slot');
+})();
+</script>
+</body>
+</html>
